@@ -223,6 +223,18 @@ iwm_init_channel_map(struct iwm_softc *sc, const uint16_t * const nvm_ch_flags,
     for (ch_idx = 0; ch_idx < nchan; ch_idx++) {
         ch_flags = le16_to_cpup(nvm_ch_flags + ch_idx);
         const unsigned diag_ch = nvm_channels[ch_idx];
+        const unsigned reg_channels[] = {6, 36, 44, 52, 149};
+        __atomic_store_n(&ic->ic_awdl_reg_meta[0],
+            (uint32_t)data->lar_enabled, __ATOMIC_RELAXED);
+        __atomic_store_n(&ic->ic_awdl_reg_meta[1],
+            (uint32_t)isset(sc->sc_enabled_capa, IWM_UCODE_TLV_CAPA_LAR_SUPPORT),
+            __ATOMIC_RELAXED);
+        for (unsigned j = 0; j < 5; j++) {
+            if (diag_ch == reg_channels[j])
+                __atomic_store_n(&ic->ic_awdl_reg_nvm[j],
+                    0x10000U | le16toh(data->channel_flags[ch_idx]),
+                    __ATOMIC_RELAXED);
+        }
         if (diag_ch == 6 || diag_ch == 36 ||
             diag_ch == 44 || diag_ch == 52 ||
             diag_ch == 149) {
@@ -2434,6 +2446,11 @@ iwm_awdl_listener_pick(struct iwm_softc *sc)
         group160(station_chan) : 0;
 
     ic->ic_awdl_listener_station = station_chan;
+    const unsigned reg_channels[] = {6, 36, 44, 52, 149};
+    for (unsigned j = 0; j < 5; j++)
+        __atomic_store_n(&ic->ic_awdl_reg_host[j],
+            (uint32_t)ic->ic_channels[reg_channels[j]].ic_flags,
+            __ATOMIC_RELAXED);
     const unsigned diagnostic_channels[] = {149, 44, 6};
     for (unsigned j = 0; j < 3; j++) {
         const unsigned ch = diagnostic_channels[j];
@@ -2595,7 +2612,22 @@ iwm_awdl_add_sta(struct iwm_softc *sc)
                                 (1U << IWM_AWDL_DATA_QUEUE));
     cmdsize = isset(sc->sc_ucode_api, IWM_UCODE_TLV_API_STA_TYPE) ?
         sizeof(cmd) : sizeof(struct iwm_add_sta_cmd_v7);
+    uint32_t *diag = sc->sc_ic.ic_awdl_sta_diag;
+    __atomic_store_n(&diag[0], 1U, __ATOMIC_RELAXED);
+    __atomic_store_n(&diag[1], (uint32_t)sc->sc_generation, __ATOMIC_RELAXED);
+    __atomic_store_n(&diag[2], (uint32_t)sc->sc_flags, __ATOMIC_RELAXED);
+    __atomic_store_n(&diag[3], (uint32_t)cmdsize, __ATOMIC_RELAXED);
+    __atomic_store_n(&diag[4], (uint32_t)cmd.sta_id, __ATOMIC_RELAXED);
+    __atomic_store_n(&diag[5], le32toh(cmd.tfd_queue_msk), __ATOMIC_RELAXED);
+
+    status = 0xffffffffU;
     err = iwm_send_cmd_pdu_status(sc, IWM_ADD_STA, cmdsize, &cmd, &status);
+
+    __atomic_store_n(&diag[6], (uint32_t)err, __ATOMIC_RELAXED);
+    __atomic_store_n(&diag[7], status, __ATOMIC_RELAXED);
+    __atomic_store_n(&diag[8], (uint32_t)sc->sc_generation, __ATOMIC_RELAXED);
+    __atomic_store_n(&diag[9], (uint32_t)sc->sc_flags, __ATOMIC_RELAXED);
+    __atomic_store_n(&diag[0], 2U, __ATOMIC_RELEASE);
     if (!err && (status & IWM_ADD_STA_STATUS_MASK) != IWM_ADD_STA_SUCCESS)
         err = EIO;
     return err;

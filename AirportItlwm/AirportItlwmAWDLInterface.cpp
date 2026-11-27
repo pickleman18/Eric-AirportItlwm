@@ -2923,6 +2923,51 @@ publishTxState()
         snprintf(ls, sizeof(ls), "station=%u 149:0x%02x 44:0x%02x 6:0x%02x", ic->ic_awdl_listener_station,
             ic->ic_awdl_listener_why[0], ic->ic_awdl_listener_why[1], ic->ic_awdl_listener_why[2]);
         setProperty("AWDLListenerPick", ls);
+        {
+            const char *names[] = {
+                "AWDLStaPhase",
+                "AWDLStaGenerationBefore",
+                "AWDLStaFlagsBefore",
+                "AWDLStaCommandSize",
+                "AWDLStaID",
+                "AWDLStaQueueMask",
+                "AWDLStaTransportError",
+                "AWDLStaFirmwareStatus",
+                "AWDLStaGenerationAfter",
+                "AWDLStaFlagsAfter"
+            };
+            for (unsigned j = 0; j < 10; j++)
+                setProperty(names[j],
+                    __atomic_load_n(&ic->ic_awdl_sta_diag[j],
+                        __ATOMIC_ACQUIRE), 32);
+        }
+        {
+            const unsigned channels[] = {6, 36, 44, 52, 149};
+            char key[48], value[192];
+            const uint32_t valid = __atomic_load_n(&ic->ic_awdl_reg_meta[2], __ATOMIC_ACQUIRE);
+            snprintf(value, sizeof(value),
+                "lar=%u capa=%u captured=%u mcc=0x%04x status=%u count=%u cap=0x%x manual=%u",
+                __atomic_load_n(&ic->ic_awdl_reg_meta[0], __ATOMIC_RELAXED),
+                __atomic_load_n(&ic->ic_awdl_reg_meta[1], __ATOMIC_RELAXED),
+                valid,
+                __atomic_load_n(&ic->ic_awdl_reg_meta[3], __ATOMIC_RELAXED),
+                __atomic_load_n(&ic->ic_awdl_reg_meta[4], __ATOMIC_RELAXED),
+                __atomic_load_n(&ic->ic_awdl_reg_meta[5], __ATOMIC_RELAXED),
+                __atomic_load_n(&ic->ic_awdl_reg_meta[6], __ATOMIC_RELAXED),
+                __atomic_load_n(&ic->ic_awdl_reg_meta[7], __ATOMIC_RELAXED));
+            setProperty("AWDLRegMCC", value);
+            for (unsigned j = 0; j < 5; j++) {
+                snprintf(key, sizeof(key), "AWDLRegChannel%u", channels[j]);
+                snprintf(value, sizeof(value),
+                    "nvm=0x%08x fw=0x%08x host=0x%08x active=%u beacon=%u",
+                    __atomic_load_n(&ic->ic_awdl_reg_nvm[j], __ATOMIC_RELAXED),
+                    __atomic_load_n(&ic->ic_awdl_reg_fw[j], __ATOMIC_RELAXED),
+                    __atomic_load_n(&ic->ic_awdl_reg_host[j], __ATOMIC_RELAXED),
+                    (unsigned)!!isset(ic->ic_chan_active, channels[j]),
+                    (unsigned)!!isset(ic->ic_beacon_hint, channels[j]));
+                setProperty(key, value);
+            }
+        }
         setProperty("AWDLIwmStopping", __atomic_load_n(&ic->ic_awdl_iwm_diag[0], __ATOMIC_RELAXED), 32);
         setProperty("AWDLIwmFlags", __atomic_load_n(&ic->ic_awdl_iwm_diag[1], __ATOMIC_RELAXED), 32);
         setProperty("AWDLIwmState", __atomic_load_n(&ic->ic_awdl_iwm_diag[2], __ATOMIC_RELAXED), 32);
