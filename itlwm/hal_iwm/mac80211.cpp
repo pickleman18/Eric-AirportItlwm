@@ -2591,10 +2591,10 @@ iwm_awdl_add_sta(struct iwm_softc *sc)
                                 IWM_STA_FLG_MIMO_EN_SISO);
     cmd.station_flags_msk = htole32(IWM_STA_FLG_FAT_EN_MSK |
                                     IWM_STA_FLG_MIMO_EN_MSK);
-    cmd.tfd_queue_msk = htole32((1U << IWM_AWDL_MGMT_QUEUE) |
-                                (1U << IWM_AWDL_DATA_QUEUE));
+    cmd.tfd_queue_msk = htole32(1U << IWM_AWDL_MGMT_QUEUE);
     cmdsize = isset(sc->sc_ucode_api, IWM_UCODE_TLV_API_STA_TYPE) ?
         sizeof(cmd) : sizeof(struct iwm_add_sta_cmd_v7);
+    const int generation = sc->sc_generation;
     uint32_t *diag = sc->sc_ic.ic_awdl_sta_diag;
     __atomic_store_n(&diag[0], 1U, __ATOMIC_RELAXED);
     __atomic_store_n(&diag[1], (uint32_t)sc->sc_generation, __ATOMIC_RELAXED);
@@ -2612,6 +2612,31 @@ iwm_awdl_add_sta(struct iwm_softc *sc)
     __atomic_store_n(&diag[0], 2U, __ATOMIC_RELEASE);
     if (!err && (status & IWM_ADD_STA_STATUS_MASK) != IWM_ADD_STA_SUCCESS)
         err = EIO;
+    if (err)
+        return err;
+
+    if (generation != sc->sc_generation)
+        return ENXIO;
+
+    cmd.add_modify = IWM_STA_MODE_MODIFY;
+    cmd.modify_mask = IWM_STA_MODIFY_QUEUES;
+    cmd.station_flags_msk = 0;
+    cmd.tfd_queue_msk = htole32((1U << IWM_AWDL_MGMT_QUEUE) |
+                                (1U << IWM_AWDL_DATA_QUEUE));
+
+    status = IWM_ADD_STA_SUCCESS;
+    err = iwm_send_cmd_pdu_status(sc, IWM_ADD_STA, cmdsize, &cmd, &status);
+    if (!err && (status & IWM_ADD_STA_STATUS_MASK) != IWM_ADD_STA_SUCCESS)
+        err = EIO;
+
+    if (generation != sc->sc_generation)
+        return ENXIO;
+
+    if (err) {
+        int cleanup = iwm_awdl_remove_sta(sc);
+        if (cleanup && generation == sc->sc_generation)
+            sc->sc_awdl_sta_up = 1;
+    }
     return err;
 }
 
