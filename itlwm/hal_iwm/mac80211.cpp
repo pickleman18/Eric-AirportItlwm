@@ -222,6 +222,18 @@ iwm_init_channel_map(struct iwm_softc *sc, const uint16_t * const nvm_ch_flags,
     
     for (ch_idx = 0; ch_idx < nchan; ch_idx++) {
         ch_flags = le16_to_cpup(nvm_ch_flags + ch_idx);
+        const unsigned diag_ch = nvm_channels[ch_idx];
+        if (diag_ch == 6 || diag_ch == 36 ||
+            diag_ch == 44 || diag_ch == 52 ||
+            diag_ch == 149) {
+            XYLog("AWDLREG MAP ch=%u flags=0x%04x lar=%d radar=%d dfs=%d active=%d\n",
+                diag_ch, (unsigned)ch_flags,
+                data->lar_enabled,
+                !!(ch_flags & IWM_NVM_CHANNEL_RADAR),
+                !!(ch_flags & IWM_NVM_CHANNEL_DFS),
+                !!(ch_flags & IWM_NVM_CHANNEL_ACTIVE));
+        }
+
         
         if (ch_idx >= IWM_NUM_2GHZ_CHANNELS &&
             !data->sku_cap_band_52GHz_enable)

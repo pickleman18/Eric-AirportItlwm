@@ -541,6 +541,25 @@ iwm_send_update_mcc_cmd(struct iwm_softc *sc, const char *alpha2, bool manual, b
         goto out;
     }
 
+    XYLog("AWDLREG MCC code=0x%04x status=%u count=%u manual=%d\n",
+        (unsigned)mcc, (unsigned)status,
+        (unsigned)count, (int)manual);
+
+    {
+        const bool legacy = sc->sc_device_family == IWM_DEVICE_FAMILY_7000;
+        const uint8_t *channels = legacy ? iwm_nvm_channels : iwm_nvm_channels_8000;
+        const size_t total = legacy ? nitems(iwm_nvm_channels) : nitems(iwm_nvm_channels_8000);
+        for (size_t i = 0; i < MIN(count, total); i++) {
+            const unsigned ch = channels[i];
+            if (ch != 6 && ch != 36 && ch != 44 && ch != 52 && ch != 149)
+                continue;
+            uint32_t raw;
+            memcpy(&raw, profile + i * sizeof(raw), sizeof(raw));
+            XYLog("AWDLREG FW ch=%u flags=0x%08x\n",
+                ch, (unsigned)le32toh(raw));
+        }
+    }
+
     if (manual) {
         if (mcc == 0)
             mcc = 0x3030;
