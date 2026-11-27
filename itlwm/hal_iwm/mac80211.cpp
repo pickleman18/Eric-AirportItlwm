@@ -2421,6 +2421,24 @@ iwm_awdl_listener_pick(struct iwm_softc *sc)
                     ni->ni_chw == IEEE80211_CHAN_WIDTH_80P80) ?
         group160(station_chan) : 0;
 
+    ic->ic_awdl_listener_station = station_chan;
+    const unsigned diagnostic_channels[] = {149, 44, 6};
+    for (unsigned j = 0; j < 3; j++) {
+        const unsigned ch = diagnostic_channels[j];
+        const struct ieee80211_channel *dc = &ic->ic_channels[ch];
+        uint8_t why = 0;
+        if (!dc->ic_flags) why |= 0x01;
+        if (!isset(ic->ic_chan_active, ch)) why |= 0x02;
+        if (dc->ic_flags & IEEE80211_CHAN_DFS) why |= 0x04;
+        if (dc->ic_flags & IEEE80211_CHAN_NOADHOC) why |= 0x08;
+        if ((dc->ic_flags & IEEE80211_CHAN_PASSIVE) &&
+            !isset(ic->ic_beacon_hint, ch)) why |= 0x10;
+        if (station_group && ch != station_chan &&
+            group160(ch) == station_group) why |= 0x20;
+        if (!station) why |= 0x40;
+        ic->ic_awdl_listener_why[j] = why;
+    }
+
     if (!station || station == IEEE80211_CHAN_ANYC)
         return 0;
     for (size_t i = 0; i < count; i++) {
