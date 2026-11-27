@@ -223,18 +223,6 @@ iwm_init_channel_map(struct iwm_softc *sc, const uint16_t * const nvm_ch_flags,
     for (ch_idx = 0; ch_idx < nchan; ch_idx++) {
         ch_flags = le16_to_cpup(nvm_ch_flags + ch_idx);
         const unsigned diag_ch = nvm_channels[ch_idx];
-        const unsigned reg_channels[] = {6, 36, 44, 52, 149};
-        __atomic_store_n(&ic->ic_awdl_reg_meta[0],
-            (uint32_t)data->lar_enabled, __ATOMIC_RELAXED);
-        __atomic_store_n(&ic->ic_awdl_reg_meta[1],
-            (uint32_t)isset(sc->sc_enabled_capa, IWM_UCODE_TLV_CAPA_LAR_SUPPORT),
-            __ATOMIC_RELAXED);
-        for (unsigned j = 0; j < 5; j++) {
-            if (diag_ch == reg_channels[j])
-                __atomic_store_n(&ic->ic_awdl_reg_nvm[j],
-                    0x10000U | le16toh(data->channel_flags[ch_idx]),
-                    __ATOMIC_RELAXED);
-        }
         if (diag_ch == 6 || diag_ch == 36 ||
             diag_ch == 44 || diag_ch == 52 ||
             diag_ch == 149) {
@@ -2446,11 +2434,6 @@ iwm_awdl_listener_pick(struct iwm_softc *sc)
         group160(station_chan) : 0;
 
     ic->ic_awdl_listener_station = station_chan;
-    const unsigned reg_channels[] = {6, 36, 44, 52, 149};
-    for (unsigned j = 0; j < 5; j++)
-        __atomic_store_n(&ic->ic_awdl_reg_host[j],
-            (uint32_t)ic->ic_channels[reg_channels[j]].ic_flags,
-            __ATOMIC_RELAXED);
     const unsigned diagnostic_channels[] = {149, 44, 6};
     for (unsigned j = 0; j < 3; j++) {
         const unsigned ch = diagnostic_channels[j];
@@ -2620,7 +2603,6 @@ iwm_awdl_add_sta(struct iwm_softc *sc)
     __atomic_store_n(&diag[4], (uint32_t)cmd.sta_id, __ATOMIC_RELAXED);
     __atomic_store_n(&diag[5], le32toh(cmd.tfd_queue_msk), __ATOMIC_RELAXED);
 
-    status = 0xffffffffU;
     err = iwm_send_cmd_pdu_status(sc, IWM_ADD_STA, cmdsize, &cmd, &status);
 
     __atomic_store_n(&diag[6], (uint32_t)err, __ATOMIC_RELAXED);

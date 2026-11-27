@@ -473,9 +473,6 @@ iwm_send_update_mcc_cmd(struct iwm_softc *sc, const char *alpha2, bool manual, b
     const bool oem = manual && resp_v3 && multiMcc;
     const uint16_t requestedMcc = alpha2[0] << 8 | alpha2[1];
     
-    __atomic_store_n(&sc->sc_ic.ic_awdl_reg_meta[2], 0U, __ATOMIC_RELEASE);
-    for (unsigned j = 0; j < 5; j++)
-        __atomic_store_n(&sc->sc_ic.ic_awdl_reg_fw[j], 0U, __ATOMIC_RELAXED);
     if (sc->sc_device_family == IWM_DEVICE_FAMILY_8000 &&
         !sc->sc_nvm.lar_enabled) {
         return manual ? EOPNOTSUPP : 0;
@@ -544,12 +541,6 @@ iwm_send_update_mcc_cmd(struct iwm_softc *sc, const char *alpha2, bool manual, b
         goto out;
     }
 
-    __atomic_store_n(&sc->sc_ic.ic_awdl_reg_meta[3], (uint32_t)mcc, __ATOMIC_RELAXED);
-    __atomic_store_n(&sc->sc_ic.ic_awdl_reg_meta[4], status, __ATOMIC_RELAXED);
-    __atomic_store_n(&sc->sc_ic.ic_awdl_reg_meta[5], count, __ATOMIC_RELAXED);
-    __atomic_store_n(&sc->sc_ic.ic_awdl_reg_meta[6], (uint32_t)cap, __ATOMIC_RELAXED);
-    __atomic_store_n(&sc->sc_ic.ic_awdl_reg_meta[7], (uint32_t)manual, __ATOMIC_RELAXED);
-
     XYLog("AWDLREG MCC code=0x%04x status=%u count=%u manual=%d\n",
         (unsigned)mcc, (unsigned)status,
         (unsigned)count, (int)manual);
@@ -564,17 +555,10 @@ iwm_send_update_mcc_cmd(struct iwm_softc *sc, const char *alpha2, bool manual, b
                 continue;
             uint32_t raw;
             memcpy(&raw, profile + i * sizeof(raw), sizeof(raw));
-            const unsigned reg_channels[] = {6, 36, 44, 52, 149};
-            for (unsigned j = 0; j < 5; j++)
-                if (ch == reg_channels[j])
-                    __atomic_store_n(&sc->sc_ic.ic_awdl_reg_fw[j],
-                        le32toh(raw), __ATOMIC_RELAXED);
             XYLog("AWDLREG FW ch=%u flags=0x%08x\n",
                 ch, (unsigned)le32toh(raw));
         }
     }
-
-    __atomic_store_n(&sc->sc_ic.ic_awdl_reg_meta[2], 1U, __ATOMIC_RELEASE);
 
     if (manual) {
         if (mcc == 0)
