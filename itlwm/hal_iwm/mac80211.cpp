@@ -3206,16 +3206,25 @@ iwm_awdl_listen(struct ieee80211com *ic, uint8_t chan, uint16_t dwell_tu)
     struct iwm_softc *sc = (struct iwm_softc *)IC2IFP(ic)->if_softc;
     ItlIwm *that = container_of(sc, ItlIwm, com);
     const uint8_t selected = that->iwm_awdl_listener_pick(sc);
+    __atomic_store_n(&ic->ic_awdl_iwm_diag[0], (uint32_t)sc->sc_awdl_stopping, __ATOMIC_RELAXED);
+    __atomic_store_n(&ic->ic_awdl_iwm_diag[1], (uint32_t)sc->sc_flags, __ATOMIC_RELAXED);
+    __atomic_store_n(&ic->ic_awdl_iwm_diag[2], (uint32_t)ic->ic_state, __ATOMIC_RELAXED);
+    __atomic_store_n(&ic->ic_awdl_iwm_diag[3], (uint32_t)sc->ns_nstate, __ATOMIC_RELAXED);
+    __atomic_store_n(&ic->ic_awdl_iwm_diag[4], (uint32_t)selected, __ATOMIC_RELAXED);
+#ifdef AIRPORT_WCL
+    __atomic_store_n(&ic->ic_awdl_iwm_diag[5], (uint32_t)ic->ic_wcl_scan_requested, __ATOMIC_RELAXED);
+#endif
+
 
     if (sc->sc_awdl_stopping ||
         (sc->sc_flags & (IWM_FLAG_SCANNING | IWM_FLAG_BGSCAN |
                          IWM_FLAG_SHUTDOWN | IWM_FLAG_HW_ERR | IWM_FLAG_RFKILL)))
-        return EBUSY;
+        { __atomic_add_fetch(&ic->ic_awdl_iwm_diag[6], 1U, __ATOMIC_RELAXED); return EBUSY; }
     if (ic->ic_state != IEEE80211_S_RUN || sc->ns_nstate != IEEE80211_S_RUN || !selected)
-        return EBUSY;
+        { __atomic_add_fetch(&ic->ic_awdl_iwm_diag[7], 1U, __ATOMIC_RELAXED); return EBUSY; }
 #ifdef AIRPORT_WCL
     if (ic->ic_wcl_scan_requested)
-        return EBUSY;
+        { __atomic_add_fetch(&ic->ic_awdl_iwm_diag[8], 1U, __ATOMIC_RELAXED); return EBUSY; }
 #endif
     if (!sc->sc_awdl_listener_up) {
         if (sc->sc_awdl_listener_tries)
@@ -3236,7 +3245,7 @@ iwm_awdl_listen(struct ieee80211com *ic, uint8_t chan, uint16_t dwell_tu)
             return err;
     }
     if (chan != sc->sc_awdl_listener_chan)
-        return EBUSY;
+        { __atomic_add_fetch(&ic->ic_awdl_iwm_diag[9], 1U, __ATOMIC_RELAXED); return EBUSY; }
     if (sc->sc_awdl_addr_gen != ic->ic_awdl_addr_gen) {
         if (sc->sc_awdl_node) {
             const uint8_t *bssid = ic->ic_awdl_bssid_valid ?
@@ -3256,7 +3265,7 @@ iwm_awdl_listen(struct ieee80211com *ic, uint8_t chan, uint16_t dwell_tu)
         sc->sc_awdl_addr_gen = ic->ic_awdl_addr_gen;
     }
     if (ic->ic_state != IEEE80211_S_RUN || sc->ns_nstate != IEEE80211_S_RUN)
-        return EBUSY;
+        { __atomic_add_fetch(&ic->ic_awdl_iwm_diag[10], 1U, __ATOMIC_RELAXED); return EBUSY; }
     sc->sc_awdl_listener_active = 1;
     ic->ic_awdl_listen_chan = sc->sc_awdl_listener_chan;
     return 0;

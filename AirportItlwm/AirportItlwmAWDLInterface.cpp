@@ -2923,6 +2923,17 @@ publishTxState()
         snprintf(ls, sizeof(ls), "station=%u 149:0x%02x 44:0x%02x 6:0x%02x", ic->ic_awdl_listener_station,
             ic->ic_awdl_listener_why[0], ic->ic_awdl_listener_why[1], ic->ic_awdl_listener_why[2]);
         setProperty("AWDLListenerPick", ls);
+        setProperty("AWDLIwmStopping", __atomic_load_n(&ic->ic_awdl_iwm_diag[0], __ATOMIC_RELAXED), 32);
+        setProperty("AWDLIwmFlags", __atomic_load_n(&ic->ic_awdl_iwm_diag[1], __ATOMIC_RELAXED), 32);
+        setProperty("AWDLIwmState", __atomic_load_n(&ic->ic_awdl_iwm_diag[2], __ATOMIC_RELAXED), 32);
+        setProperty("AWDLIwmNextState", __atomic_load_n(&ic->ic_awdl_iwm_diag[3], __ATOMIC_RELAXED), 32);
+        setProperty("AWDLIwmSelectedChannel", __atomic_load_n(&ic->ic_awdl_iwm_diag[4], __ATOMIC_RELAXED), 32);
+        setProperty("AWDLIwmScanRequested", __atomic_load_n(&ic->ic_awdl_iwm_diag[5], __ATOMIC_RELAXED), 32);
+        setProperty("AWDLIwmBusyGate1", __atomic_load_n(&ic->ic_awdl_iwm_diag[6], __ATOMIC_RELAXED), 32);
+        setProperty("AWDLIwmBusyGate2", __atomic_load_n(&ic->ic_awdl_iwm_diag[7], __ATOMIC_RELAXED), 32);
+        setProperty("AWDLIwmBusyGate3", __atomic_load_n(&ic->ic_awdl_iwm_diag[8], __ATOMIC_RELAXED), 32);
+        setProperty("AWDLIwmBusyGate4", __atomic_load_n(&ic->ic_awdl_iwm_diag[9], __ATOMIC_RELAXED), 32);
+        setProperty("AWDLIwmBusyGate5", __atomic_load_n(&ic->ic_awdl_iwm_diag[10], __ATOMIC_RELAXED), 32);
         char dump[320] = {};
         if (ic->ic_awdl_dump)
             ic->ic_awdl_dump(ic, dump, sizeof(dump));

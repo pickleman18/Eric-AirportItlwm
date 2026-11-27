@@ -703,6 +703,7 @@ struct ieee80211com {
     uint8_t         ic_awdl_listener_station;   /* the station's channel the pick saw, 0 none */
     uint8_t         ic_awdl_listener_stage; /* last failed bring-up stage */
     uint8_t         ic_awdl_listener_tries;
+    uint32_t        ic_awdl_iwm_diag[11];
     int             ic_awdl_listener_code;  /* error of that stage */
     uint32_t        ic_awdl_ba_resp_err;
     uint16_t        ic_awdl_ba_resp_seq;
